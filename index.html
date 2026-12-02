@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#2b2118">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Zen Text Order ⛩️ + Daruma 🌰</title>
+<title>Pergamino Zen ⛩️ + Daruma 🌰</title>
 <style>
   :root {
     --washi:   #f2e8d5;
@@ -14,8 +14,13 @@
     --shu:     #9e2b25;
     --kin:     #b08d57;
     --ai:      #2f4858;
+    --matcha:  #4a7c59;
     --card-bg: #faf4e6;
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+    /* 1% de la altura real disponible (se actualiza por JS con visualViewport) */
+    --u: calc(var(--app-h, 100dvh) / 100);
+    /* tamaño del círculo del daruma: crece con la altura, pero nunca más de 30% del ancho */
+    --dz: min(clamp(76px, calc(var(--u) * 17), 124px), 30vw);
   }
 
   * {
@@ -25,6 +30,8 @@
   }
 
   html, body {
+    height: 100%;
+    overflow: hidden;              /* sin scroll en ninguna pantalla */
     touch-action: manipulation;
     overscroll-behavior: none;
   }
@@ -39,17 +46,33 @@
     background-size: 46px 46px, 46px 46px, auto;
     background-position: 0 0, 0 -23px, 0 0;
     color: var(--sumi);
-    min-height: 100vh;
-    display: flex; flex-direction: column; align-items: center;
-    padding: 20px; padding-bottom: calc(20px + var(--safe-bottom));
+    height: var(--app-h, 100dvh);
+    display: flex; justify-content: center; align-items: center;
     text-align: center;
     -webkit-user-select: none; user-select: none;
   }
 
+  /* ===== BOTONES ===== */
+  button {
+    background: linear-gradient(180deg, #b23a2f, var(--shu));
+    color: var(--washi); border: 1px solid var(--kin);
+    padding: 10px 16px; font-weight: 600; border-radius: 2px;
+    cursor: pointer; font-size: .9rem;
+    font-family: inherit; letter-spacing: .14em;
+    box-shadow: 0 3px 0 #6f1c18, 0 5px 12px rgba(43,33,24,.22);
+    min-height: 42px;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #6f1c18; }
+  .secondary-btn {
+    background: linear-gradient(180deg, var(--card-bg), var(--washi-2));
+    color: var(--sumi); border: 1px solid var(--sumi);
+    box-shadow: 0 2px 0 rgba(43,33,24,.35), inset 0 0 0 2px rgba(176,141,87,.30);
+  }
+
   /* ===== SETUP ===== */
   #setup {
-    text-align: center; width: 100%; max-width: 500px;
-    padding: 26px 22px 24px;
+    width: calc(100% - 28px); max-width: 480px;
+    padding: 20px 18px 18px;
     background: linear-gradient(180deg, var(--card-bg), var(--washi-2));
     border: 1px solid var(--kin);
     border-top: 6px solid var(--sumi);
@@ -59,15 +82,16 @@
   }
   #setup h2 {
     font-weight: 500; letter-spacing: .28em;
-    color: var(--shu); font-size: 1.15rem;
-    padding-bottom: 12px; margin-bottom: 18px;
+    color: var(--shu); font-size: 1.05rem;
+    padding-bottom: 10px; margin-bottom: 14px;
     border-bottom: 1px solid rgba(176,141,87,.55);
   }
+  #setup button { width: 100%; }
   textarea {
-    width: 100%; height: 150px;
+    width: 100%; height: clamp(90px, calc(var(--u) * 30), 190px);
     background: #fdf9ef; color: var(--sumi);
-    border: 1px solid var(--kin); padding: 12px; margin-bottom: 15px;
-    border-radius: 2px; font-size: 16px;
+    border: 1px solid var(--kin); padding: 10px; margin-bottom: 12px;
+    border-radius: 2px; font-size: 16px; resize: none; display: block;
     font-family: inherit; line-height: 1.7;
     box-shadow: inset 0 1px 4px rgba(43,33,24,.10);
     background-image: repeating-linear-gradient(180deg, transparent 0 26px, rgba(176,141,87,.22) 26px 27px);
@@ -76,423 +100,502 @@
   textarea::placeholder { color: rgba(43,33,24,.42); font-style: italic; }
   textarea:focus { outline: 2px solid var(--shu); outline-offset: 2px; }
 
-  /* ===== GAME ===== */
-  #game { display: none; width: 100%; max-width: 600px; padding: 20px 0; }
+  /* ===== JUEGO: UNA SOLA PANTALLA ===== */
+  #game {
+    display: none; flex-direction: column; gap: 6px;
+    width: 100%; max-width: 560px; height: 100%;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+  }
+  #game.on { display: flex; }
 
-  .exercise {
-    margin-bottom: 25px; padding: 20px;
+  .topbar {
+    flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .topbar button {
+    padding: 4px 10px; min-height: 34px; font-size: .7rem; letter-spacing: .08em;
+  }
+  .topbar .titulo {
+    color: var(--shu); letter-spacing: .25em; font-size: .95rem; font-weight: 500;
+  }
+
+  /* ===== PERGAMINO ===== */
+  .pergamino {
+    flex: 1 1 0; min-height: 0;
+    display: flex; flex-direction: column;
+    filter: drop-shadow(0 4px 8px rgba(43,33,24,.25));
+  }
+  .rodillo {
+    flex: none; height: 16px; position: relative; z-index: 2; margin: 0 -2px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #7a5638 0%, #3b2718 45%, #241609 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .rodillo::before, .rodillo::after {
+    content: ''; position: absolute; top: -2px; bottom: -2px; width: 11px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #e3c98f, var(--kin) 55%, #6b5230);
+    box-shadow: 0 1px 2px rgba(0,0,0,.35);
+  }
+  .rodillo::before { left: -5px; }
+  .rodillo::after  { right: -5px; }
+
+  .montura {
+    flex: 1 1 0; min-height: 0; display: flex;
+    margin: -3px 0;
+    padding: 0 9px;
+    background: linear-gradient(90deg, #243844, var(--ai) 14%, var(--ai) 86%, #243844);
+    box-shadow: inset 0 0 0 1px rgba(176,141,87,.45);
+  }
+  .papel {
+    flex: 1; min-width: 0; display: flex;
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(90deg, rgba(43,33,24,.025) 0 1px, transparent 1px 4px),
+      linear-gradient(180deg, #f8f0dd, #f2e8d5 50%, #ecdfc4);
+    border-left: 1px solid var(--kin); border-right: 1px solid var(--kin);
+    box-shadow: inset 0 10px 12px -10px rgba(43,33,24,.45), inset 0 -10px 12px -10px rgba(43,33,24,.45);
+  }
+  .texto {
+    margin: auto; width: 100%; flex: none;
+    padding: 14px 12px;
+    font-size: 20px; line-height: 1.75; text-align: center;
+    color: var(--sumi); word-break: break-word;
+  }
+  .linea { margin: .1em 0; }
+
+  .w {
+    display: inline; cursor: pointer;
+    padding: .12em .2em; margin: 0 -.04em; border-radius: 3px;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+    transition: background .15s, color .15s;
+  }
+  @media (hover: hover) { .w:hover { background: rgba(176,141,87,.22); } }
+  .w.sel   { background: var(--matcha); color: #fff; }
+  .w.nuevo { background: #f9eae8; color: #c0392b; font-weight: 600; }
+  .w.orig  { background: #e6dfd3; text-decoration: underline; text-decoration-color: var(--kin); text-underline-offset: .2em; }
+
+  .tip {
+    flex: none; font-size: .7rem; color: rgba(43,33,24,.6); letter-spacing: .04em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* ===== PANEL DE ESCRITURA (reemplaza al daruma mientras se edita) ===== */
+  #sheet {
+    display: none; flex: none; flex-direction: column; justify-content: center; gap: 8px;
+    min-height: calc(var(--dz) + 14px); max-height: 44%; overflow-y: auto;
+    padding: 8px;
+    background: linear-gradient(180deg, #efe8dc, #e6dcc6);
+    border: 1px solid var(--kin); border-top: 3px solid var(--shu); border-radius: 3px;
+    box-shadow: 0 4px 12px rgba(43,33,24,.15);
+  }
+  body.editando #sheet { display: flex; }
+  body.editando .daruma-strip { display: none; }
+  #filas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 8px; }
+  .fila { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .fila label {
+    flex: none; max-width: 42%; color: var(--shu); font-size: .78rem; font-weight: 700;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .fila input {
+    flex: 1; min-width: 0; padding: 7px 8px; font-size: 16px; font-family: inherit;
+    background: #fdf9ef; color: var(--sumi); border: 1px solid var(--kin); border-radius: 2px;
+    -webkit-user-select: text; user-select: text;
+  }
+  .fila input:focus { outline: 2px solid var(--shu); outline-offset: 1px; }
+  .sheet-btns { display: flex; gap: 8px; }
+  .sheet-btns button { min-height: 38px; padding: 6px 10px; font-size: .8rem; }
+  .sheet-btns .estampar { flex: 1; }
+
+  /* ===== DARUMA (franja compacta) ===== */
+  .daruma-strip {
+    flex: none; display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px;
     background: linear-gradient(180deg, var(--card-bg), var(--washi-2));
-    border: 1px solid var(--kin);
-    border-radius: 3px;
+    border: 1px solid var(--kin); border-radius: 3px;
     box-shadow: 0 4px 12px rgba(43,33,24,.12);
   }
-  .exercise-title {
-    font-size: 0.9rem; color: var(--ai);
-    margin-bottom: 15px; letter-spacing: .1em;
-    border-bottom: 1px solid rgba(176,141,87,.4);
-    padding-bottom: 8px;
-  }
-  .target-zone {
-    min-height: 70px; padding: 15px; margin-bottom: 20px;
-    background: rgba(255,255,255,.4);
-    border: 2px dashed var(--kin);
-    border-radius: 3px;
-    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
-    box-shadow: inset 0 2px 8px rgba(43,33,24,.08);
-  }
-  .target-zone.empty::before {
-    content: 'Ordena las palabras aquí...';
-    color: rgba(43,33,24,.35); font-style: italic; font-size: 0.9rem;
-  }
-  .words-zone {
-    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
-    padding: 15px;
-    background: rgba(255,255,255,.3);
-    border: 1px solid var(--kin);
-    border-radius: 3px;
-  }
-  .word-chip {
-    padding: 10px 16px;
-    background: linear-gradient(180deg, #b23a2f, var(--shu));
-    color: var(--washi);
-    border: 1px solid var(--kin);
-    border-radius: 2px;
-    cursor: pointer;
-    font-size: 0.95rem; font-weight: 600;
-    letter-spacing: .05em;
-    box-shadow: 0 3px 0 #6f1c18, 0 4px 10px rgba(43,33,24,.2);
-    min-height: 44px;
-    display: flex; align-items: center; justify-content: center;
-    transition: transform .15s ease, box-shadow .15s ease;
-  }
-  .word-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 #6f1c18; }
-  .word-chip.in-target {
-    background: linear-gradient(180deg, var(--card-bg), var(--washi-2));
-    color: var(--sumi);
-    border-color: var(--sumi);
-    box-shadow: 0 2px 0 rgba(43,33,24,.35), inset 0 0 0 2px rgba(176,141,87,.30);
-  }
-  .word-chip.correct {
-    background: linear-gradient(180deg, #4a7c59, #3d6b4a);
-    border-color: #2d5239;
-    box-shadow: 0 3px 0 #2d5239;
-  }
-  .word-chip.wrong { animation: shake .4s ease; }
-  @keyframes shake {
-    0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)}
-  }
-
-  .exercise-message {
-    text-align: center; margin-top: 15px; padding: 12px;
-    font-size: 1rem; font-weight: 600;
-    border-radius: 3px; display: none;
-  }
-  .exercise-message.success {
-    background: linear-gradient(180deg, #4a7c59, #3d6b4a);
-    color: var(--washi); border: 1px solid #2d5239;
-  }
-  .exercise-controls { display: flex; gap: 10px; margin-top: 15px; }
-  .exercise-controls button { flex: 1; padding: 12px; font-size: 0.9rem; letter-spacing: .1em; min-height: 44px; }
-
-  button {
-    background: linear-gradient(180deg, #b23a2f, var(--shu));
-    color: var(--washi); border: 1px solid var(--kin);
-    padding: 15px 25px; font-weight: 600; border-radius: 2px;
-    cursor: pointer; width: 100%; font-size: 1rem;
-    font-family: inherit; letter-spacing: .18em;
-    box-shadow: 0 3px 0 #6f1c18, 0 5px 12px rgba(43,33,24,.22);
-    min-height: 48px;
-  }
-  button:active { transform: translateY(3px); box-shadow: 0 0 0 #6f1c18; }
-  .secondary-btn {
-    background: linear-gradient(180deg, var(--card-bg), var(--washi-2));
-    color: var(--sumi); border: 1px solid var(--sumi); width: auto;
-    box-shadow: 0 2px 0 rgba(43,33,24,.35), inset 0 0 0 2px rgba(176,141,87,.30);
-  }
-  .controls { display: flex; gap: 10px; margin-top: 20px; }
-  .controls button { flex: 1; }
-
-  /* ===== DARUMA ===== */
-  .daruma-section {
-    width: 100%; max-width: 500px;
-    margin-top: 30px; padding: 20px;
-    background: linear-gradient(180deg, var(--card-bg), var(--washi-2));
-    border: 1px solid var(--kin);
-    border-radius: 3px;
-    box-shadow: 0 4px 12px rgba(43,33,24,.12);
-  }
-  .daruma-section h3 {
-    color: var(--shu); letter-spacing: .2em;
-    font-size: 1rem; font-weight: 500;
-    margin-bottom: 10px;
-  }
-  .instrucciones {
-    background: rgba(176,141,87,.15); padding: 10px 20px;
-    border-radius: 15px; margin-bottom: 15px;
-    color: var(--ai); font-size: 0.9em;
-    border: 1px solid rgba(176,141,87,.4);
-  }
-  .contador {
-    background: rgba(255,255,255,.8); padding: 10px 25px; border-radius: 25px;
-    margin: 10px auto; font-size: 1.2em; color: var(--ai);
-    border: 2px solid var(--kin); display: inline-block;
-  }
-  .contador span { color: var(--shu); font-weight: bold; }
-
   .daruma-container {
-    width: 240px; height: 260px; margin: 15px auto;
+    flex: none; width: var(--dz); height: var(--dz);
     display: flex; align-items: center; justify-content: center;
-    border: 4px dashed var(--kin); border-radius: 50%;
+    border: 3px dashed var(--kin); border-radius: 50%;
     background: rgba(255,255,255,.3);
-    transition: all 0.3s;
-    position: relative;
+    transition: all .3s; position: relative;
   }
   .daruma-container.activo {
     border-color: var(--shu); background: rgba(158,43,37,.1);
-    transform: scale(1.05); box-shadow: 0 0 30px rgba(158,43,37,.3);
+    transform: scale(1.06); box-shadow: 0 0 22px rgba(158,43,37,.3);
   }
   .daruma-img {
-    width: 200px; height: auto;
-    transition: transform 0.3s;
-    filter: drop-shadow(0 8px 16px rgba(43,33,24,.25));
+    width: 82%; height: 82%; object-fit: contain;
+    filter: drop-shadow(0 5px 8px rgba(43,33,24,.25));
     animation: balanceo 2s ease-in-out infinite;
-    user-select: none;
-    pointer-events: none;
+    user-select: none; pointer-events: none;
   }
-  .daruma-img.comiendo { animation: comer 0.6s ease; }
-  .daruma-img.feliz { animation: saltar 0.8s ease infinite; }
+  .daruma-img.comiendo { animation: comer .6s ease; }
+  .daruma-img.feliz { animation: saltar .8s ease infinite; }
   @keyframes balanceo { 0%,100%{transform:rotate(-2deg)} 50%{transform:rotate(2deg)} }
-  @keyframes comer { 0%{transform:scale(1)} 30%{transform:scale(1.2) rotate(-5deg)} 60%{transform:scale(1.15) rotate(5deg)} 100%{transform:scale(1)} }
-  @keyframes saltar { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-15px)} }
+  @keyframes comer { 0%{transform:scale(1)} 30%{transform:scale(1.2) rotate(-5deg)} 60%{transform:scale(1.12) rotate(5deg)} 100%{transform:scale(1)} }
+  @keyframes saltar { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
 
-  .semillas-container {
-    background: rgba(255,255,255,.7);
-    padding: 15px;
-    border-radius: 20px;
-    box-shadow: 0 4px 15px rgba(43,33,24,.1);
-    width: 100%; max-width: 360px; margin: 15px auto;
-    overflow: hidden;
+  .daruma-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; align-items: stretch; }
+  .contador {
+    align-self: center;
+    background: rgba(255,255,255,.8); padding: 2px 14px; border-radius: 20px;
+    font-size: .8rem; color: var(--ai); border: 2px solid var(--kin);
   }
+  .contador span { color: var(--shu); font-weight: bold; }
+
   .semillas {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
+    display: grid; grid-template-columns: repeat(5, minmax(0, calc(var(--u) * 8))); gap: 4px;
+    justify-content: center;
+    background: rgba(255,255,255,.6); padding: 5px; border-radius: 14px;
   }
   .semilla {
-    font-size: 1.8em;
-    cursor: grab;
-    transition: transform 0.2s, opacity 0.3s;
-    background: rgba(255,255,255,.9);
-    border-radius: 50%;
-    padding: 5px;
-    box-shadow: 0 2px 6px rgba(43,33,24,.1);
-    border: 2px solid transparent;
-    aspect-ratio: 1 / 1;
-    display: flex; align-items: center; justify-content: center;
-    line-height: 1;
-    min-height: 44px; min-width: 44px;
-    touch-action: none; /* CRÍTICO: permite arrastre táctil sin scroll */
-    position: relative;
-    z-index: 1;
+    font-size: clamp(1rem, 4.6vw, 1.5rem);
+    cursor: grab; background: rgba(255,255,255,.9); border-radius: 50%;
+    box-shadow: 0 2px 5px rgba(43,33,24,.12);
+    border: 2px solid transparent; aspect-ratio: 1 / 1;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+    transition: transform .2s, opacity .3s;
+    touch-action: none; position: relative; z-index: 1;
   }
-  .semilla:hover { transform: scale(1.15); border-color: var(--kin); }
-  .semilla.dragging { opacity: 0.4; }
-  .semilla.comida { opacity: 0.15; cursor: not-allowed; transform: scale(0.7); pointer-events: none; }
+  @media (hover: hover) { .semilla:hover { transform: scale(1.12); border-color: var(--kin); } }
+  .semilla.dragging { opacity: .4; }
+  .semilla.comida { opacity: .15; cursor: not-allowed; transform: scale(.7); pointer-events: none; }
 
-  /* Clon que sigue al dedo/mouse durante el arrastre */
   .seed-clone {
-    position: fixed;
-    font-size: 2.2em;
-    pointer-events: none;
-    z-index: 9999;
+    position: fixed; font-size: 2.2em; pointer-events: none; z-index: 9999;
     transform: translate(-50%, -50%) scale(1.3);
     filter: drop-shadow(0 4px 8px rgba(43,33,24,.4));
-    transition: transform 0.15s ease;
   }
 
   .mensaje {
-    margin-top: 20px; font-size: 1.1em; color: var(--ai); font-weight: bold;
-    padding: 10px 20px; background: rgba(255,255,255,.7);
-    border-radius: 15px; min-height: 45px;
-    border: 1px solid rgba(176,141,87,.4);
+    font-size: .78rem; color: var(--ai); font-weight: bold; line-height: 1.3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .victoria {
+  .victoria { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 0; }
+  .victoria p {
+    width: 100%; padding: 8px 6px; border-radius: 12px; font-size: .85rem; color: var(--washi); border: 2px solid var(--kin);
     background: linear-gradient(45deg, var(--kin), var(--shu), var(--ai));
-    color: var(--washi);
-    padding: 25px 30px; border-radius: 20px; font-size: 1.2em;
-    margin-top: 20px;
     animation: brillar 1.5s ease-in-out infinite;
-    display: none;
-    border: 2px solid var(--kin);
   }
-  @keyframes brillar { 0%,100%{box-shadow:0 0 20px var(--kin)} 50%{box-shadow:0 0 40px var(--shu)} }
-
-  .btn-reiniciar {
-    margin-top: 15px; padding: 12px 30px;
-    background: var(--shu); color: var(--washi);
-    border: 1px solid var(--kin); border-radius: 25px;
-    font-size: 1.1em; cursor: pointer; display: none;
-    width: auto; font-family: inherit; letter-spacing: .1em;
-    min-height: 48px;
-  }
+  @keyframes brillar { 0%,100%{box-shadow:0 0 10px var(--kin)} 50%{box-shadow:0 0 22px var(--shu)} }
+  .victoria button { min-height: 38px; padding: 6px 16px; font-size: .8rem; }
+  .daruma-strip.ganado .semillas,
+  .daruma-strip.ganado .mensaje { display: none; }
+  .daruma-strip.ganado .victoria { display: flex; }
 
   @media (prefers-reduced-motion: reduce) {
-    .word-chip, button, .daruma-img, .semilla { transition: none; }
-    .word-chip.wrong, .daruma-img.comiendo, .daruma-img.feliz { animation: none; }
-    .daruma-img { animation: none; }
+    .w, button, .daruma-img, .semilla { transition: none; }
+    .daruma-img, .daruma-img.comiendo, .daruma-img.feliz, .victoria p { animation: none; }
   }
 
-  @media (max-width: 480px) {
-    .daruma-container { width: 200px; height: 220px; }
-    .daruma-img { width: 170px; }
-    .semilla { font-size: 1.5em; }
+  /* Pantallas muy bajas (móvil en horizontal) */
+  @media (max-height: 430px) {
+    .topbar .titulo { display: none; }
+    .tip { display: none; }
+    .texto { padding: 8px 10px; }
+    .semillas { grid-template-columns: repeat(10, minmax(0, calc(var(--u) * 9))); }
+    .semilla { font-size: 1rem; }
+    .daruma-strip { padding: 5px 10px; }
+    #sheet { min-height: 0; }
   }
 </style>
 </head>
 <body>
 
+  <!-- ===== INICIO ===== -->
   <div id="setup">
-    <h2>TEXT ORDER ⛩️</h2>
-    <textarea id="inputTexto" placeholder="Escribe una oración por línea..."></textarea>
-    <button onclick="generar()">COMENZAR</button>
+    <h2>PERGAMINO ⛩️</h2>
+    <textarea id="inputTexto" placeholder="Escribe o pega tu texto..."></textarea>
+    <button onclick="generar()">🖌️ ABRIR PERGAMINO</button>
   </div>
 
+  <!-- ===== JUEGO (todo en una pantalla) ===== -->
   <div id="game">
-    <div id="exercisesContainer"></div>
-    <div class="controls">
-      <button class="secondary-btn" onclick="location.reload()">← NUEVO</button>
+    <div class="topbar">
+      <button class="secondary-btn" onclick="nuevo()">← NUEVO</button>
+      <div class="titulo">言霊</div>
+      <button class="secondary-btn" onclick="restaurar()">🔄 REPETIR</button>
     </div>
 
-    <!-- Sección Daruma -->
-    <div class="daruma-section">
-      <h3>🎎 DARUMA HAMBRIENTO 🌰</h3>
-      <div class="instrucciones">👆 Arrastra cada semilla 🌰 hasta el círculo (PC y móvil)</div>
-      <div class="contador">Semillas: <span id="contador">0</span> / 10</div>
+    <div class="pergamino">
+      <div class="rodillo"></div>
+      <div class="montura">
+        <div class="papel" id="papel">
+          <div class="texto" id="texto"></div>
+        </div>
+      </div>
+      <div class="rodillo"></div>
+    </div>
 
+    <div class="tip">Toca: elegir / alternar · Mantén (o clic der.): reescribir</div>
+
+    <!-- Panel para escribir sobre las palabras elegidas -->
+    <div id="sheet">
+      <div id="filas"></div>
+      <div class="sheet-btns">
+        <button class="estampar" onclick="guardarCambios()">💮 ESTAMPAR</button>
+        <button class="secondary-btn" onclick="cancelarSeleccion()">✕</button>
+      </div>
+    </div>
+
+    <!-- Daruma compacto -->
+    <div class="daruma-strip" id="strip">
       <div class="daruma-container" id="zonaDrop">
         <img src="tu-imagen.png" alt="Daruma" class="daruma-img" id="daruma">
       </div>
-
-      <div class="semillas-container">
+      <div class="daruma-info">
+        <div class="contador">🎎 <span id="contador">0</span> / 10</div>
         <div class="semillas" id="semillas"></div>
+        <div class="mensaje" id="mensaje">¡Alimenta al daruma! 🌰</div>
+        <div class="victoria" id="victoria">
+          <p>🎉 ¡Daruma feliz y lleno! 🌸</p>
+          <button id="btnReiniciar">🔄 Jugar de nuevo</button>
+        </div>
       </div>
-
-      <div class="mensaje" id="mensaje">¡Alimenta al daruma arrastrando las semillas!</div>
-      <div class="victoria" id="victoria">🎉 ¡Daruma está feliz y lleno! 🎉<br>¡Completaste el juego! 🌸✨</div>
-      <button class="btn-reiniciar" id="btnReiniciar">🔄 Jugar de nuevo</button>
     </div>
   </div>
 
 <script>
-  // ===== EJERCICIOS =====
-  let ejercicios = [];
+  const $ = id => document.getElementById(id);
 
-  function mezclar(arr) {
-    const copia = [...arr];
-    for (let i = copia.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [copia[i], copia[j]] = [copia[j], copia[i]];
-    }
-    return copia;
-  }
+  function vibrar(ms = 30) { if (navigator.vibrate) navigator.vibrate(ms); }
 
-  function vibrar(ms = 30) {
-    if (navigator.vibrate) navigator.vibrate(ms);
+  // ===== ALTURA REAL DISPONIBLE (teclado / barra del navegador) =====
+  function ajustarAltura() {
+    const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+    window.scrollTo(0, 0);
+    ajustarTexto(true);
   }
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', ajustarAltura);
+  window.addEventListener('resize', ajustarAltura);
+
+  // ===== PERGAMINO =====
+  // palabra: { id, orig, nuevo (string|null), verNuevo (bool), sel (bool) }
+  let palabras = [];
+  let spans = [];
+  let borrador = {};   // texto a medio escribir por palabra (para no perderlo al elegir otras)
+
+  const texto = $('texto');
+  const papel = $('papel');
+  const filas = $('filas');
 
   function generar() {
-    const texto = document.getElementById('inputTexto').value.trim();
-    if (!texto) return;
-    const lineas = texto.split('\n').filter(l => l.trim());
-    if (lineas.length === 0) return;
+    const crudo = $('inputTexto').value.trim();
+    if (!crudo) return;
 
-    ejercicios = lineas.map((linea, idx) => ({
-      id: idx,
-      original: linea.trim().split(/\s+/),
-      mezcladas: mezclar(linea.trim().split(/\s+/)),
-      ordenUsuario: [],
-      completado: false
-    }));
+    palabras = []; spans = []; borrador = {};
+    texto.innerHTML = '';
 
-    document.getElementById('setup').style.display = 'none';
-    document.getElementById('game').style.display = 'block';
-    renderizarEjercicios();
-    inicializarDaruma();
-  }
-
-  function renderizarEjercicios() {
-    const container = document.getElementById('exercisesContainer');
-    container.innerHTML = '';
-    ejercicios.forEach((ej, ejIdx) => {
-      const exerciseDiv = document.createElement('div');
-      exerciseDiv.className = 'exercise';
-      exerciseDiv.innerHTML = `
-        <div class="exercise-title">Oración ${ejIdx + 1}</div>
-        <div class="target-zone ${ej.ordenUsuario.length === 0 ? 'empty' : ''}" id="target-${ejIdx}"></div>
-        <div class="words-zone" id="words-${ejIdx}"></div>
-        <div class="exercise-message" id="message-${ejIdx}"></div>
-        <div class="exercise-controls">
-          <button class="secondary-btn" onclick="reiniciarEjercicio(${ejIdx})">🔄 REPETIR</button>
-        </div>`;
-      container.appendChild(exerciseDiv);
-      renderizarEjercicio(ejIdx);
-    });
-  }
-
-  function renderizarEjercicio(ejIdx) {
-    const ej = ejercicios[ejIdx];
-    const targetZone = document.getElementById(`target-${ejIdx}`);
-    const wordsZone = document.getElementById(`words-${ejIdx}`);
-    targetZone.innerHTML = ''; wordsZone.innerHTML = '';
-
-    if (ej.ordenUsuario.length === 0) {
-      targetZone.classList.add('empty');
-    } else {
-      targetZone.classList.remove('empty');
-      ej.ordenUsuario.forEach((item, idx) => {
-        const chip = document.createElement('div');
-        chip.className = 'word-chip in-target';
-        chip.textContent = item.palabra;
-        chip.onclick = () => quitarPalabra(ejIdx, idx);
-        targetZone.appendChild(chip);
+    crudo.split('\n').map(l => l.trim()).filter(Boolean).forEach(linea => {
+      const div = document.createElement('div');
+      div.className = 'linea';
+      linea.split(/\s+/).forEach((w, i, arr) => {
+        const id = palabras.length;
+        palabras.push({ id, orig: w, nuevo: null, verNuevo: false, sel: false });
+        const s = document.createElement('span');
+        s.className = 'w';
+        s.dataset.id = id;
+        s.textContent = w;
+        spans.push(s);
+        div.appendChild(s);
+        if (i < arr.length - 1) div.appendChild(document.createTextNode(' '));
       });
-    }
-
-    ej.mezcladas.forEach((palabra, idx) => {
-      if (!ej.ordenUsuario.some(item => item.idx === idx)) {
-        const chip = document.createElement('div');
-        chip.className = 'word-chip';
-        chip.textContent = palabra;
-        chip.onclick = () => agregarPalabra(ejIdx, palabra, idx);
-        wordsZone.appendChild(chip);
-      }
+      texto.appendChild(div);
     });
+
+    $('setup').style.display = 'none';
+    $('game').classList.add('on');
+    document.body.classList.remove('editando');
+    actualizarPanel();
+    resetDaruma();
+    ajustarAltura();
   }
 
-  function agregarPalabra(ejIdx, palabra, palabraIdx) {
-    ejercicios[ejIdx].ordenUsuario.push({ palabra, idx: palabraIdx });
-    ejercicios[ejIdx].completado = false;
-    renderizarEjercicio(ejIdx);
-    verificar(ejIdx);
+  function nuevo() {
+    $('game').classList.remove('on');
+    $('setup').style.display = 'block';
+    document.body.classList.remove('editando');
   }
-  function quitarPalabra(ejIdx, posicion) {
-    ejercicios[ejIdx].ordenUsuario.splice(posicion, 1);
-    ejercicios[ejIdx].completado = false;
-    renderizarEjercicio(ejIdx);
-  }
-  function verificar(ejIdx) {
-    const ej = ejercicios[ejIdx];
-    if (ej.ordenUsuario.length !== ej.original.length) return;
-    const usuario = ej.ordenUsuario.map(item => item.palabra);
-    const correcto = usuario.every((p, i) => p === ej.original[i]);
-    const message = document.getElementById(`message-${ejIdx}`);
-    if (correcto) {
-      message.textContent = '✓ ¡Perfecto! 完璧';
-      message.className = 'exercise-message success';
-      message.style.display = 'block';
-      document.querySelectorAll(`#target-${ejIdx} .word-chip`).forEach(c => c.classList.add('correct'));
-      ej.completado = true;
-      vibrar(50);
-    } else {
-      message.textContent = '✗ Intenta de nuevo...';
-      message.className = 'exercise-message';
-      message.style.display = 'block';
-      vibrar([30,50,30]);
-      setTimeout(() => {
-        message.style.display = 'none';
-        document.querySelectorAll(`#target-${ejIdx} .word-chip`).forEach(c => c.classList.add('wrong'));
-        setTimeout(() => {
-          ej.ordenUsuario = []; ej.completado = false;
-          renderizarEjercicio(ejIdx);
-        }, 600);
-      }, 1000);
-    }
-  }
-  function reiniciarEjercicio(ejIdx) {
-    ejercicios[ejIdx].ordenUsuario = [];
-    ejercicios[ejIdx].completado = false;
-    ejercicios[ejIdx].mezcladas = mezclar(ejercicios[ejIdx].original);
-    document.getElementById(`message-${ejIdx}`).style.display = 'none';
-    renderizarEjercicio(ejIdx);
+
+  function restaurar() {
+    palabras.forEach(p => { p.nuevo = null; p.verNuevo = false; p.sel = false; pintar(p.id); });
+    borrador = {};
+    actualizarPanel();
+    ajustarTexto(true);
     vibrar(20);
   }
 
-  // ===== DARUMA: DRAG & DROP UNIFICADO (PC + Android) =====
+  function pintar(id) {
+    const p = palabras[id], s = spans[id];
+    s.textContent = (p.nuevo !== null && p.verNuevo) ? p.nuevo : p.orig;
+    let cls = 'w';
+    if (p.sel) cls += ' sel';
+    else if (p.nuevo !== null) cls += p.verNuevo ? ' nuevo' : ' orig';
+    s.className = cls;
+  }
+
+  // Clic corto: alternar si ya tiene escrito algo; si no, elegir/desmarcar para escribir
+  function clic(id) {
+    const p = palabras[id];
+    if (p.nuevo !== null) {
+      p.verNuevo = !p.verNuevo;
+      pintar(id);
+      ajustarTexto(false);       // al alternar solo se reduce la letra si hace falta, no salta
+      vibrar(15);
+      return;
+    }
+    p.sel = !p.sel;
+    pintar(id);
+    actualizarPanel();
+    vibrar(15);
+  }
+
+  // Pulsación larga / clic derecho: elegir para (re)escribir aunque ya tenga texto
+  function forzar(id) {
+    const p = palabras[id];
+    p.sel = !p.sel;
+    pintar(id);
+    actualizarPanel();
+  }
+
+  // Gestos sobre el texto (un solo sistema para ratón y táctil)
+  let lpTimer = null, lpId = null, lpStart = null;
+  function cancelarLP() { if (lpTimer) clearTimeout(lpTimer); lpTimer = null; lpId = null; }
+
+  texto.addEventListener('pointerdown', e => {
+    const s = e.target.closest('.w');
+    if (!s) return;
+    const id = +s.dataset.id;
+    if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); forzar(id); return; }
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    lpId = id; lpStart = { x: e.clientX, y: e.clientY };
+    lpTimer = setTimeout(() => { lpTimer = null; const i = lpId; lpId = null; forzar(i); vibrar(40); }, 520);
+  });
+  texto.addEventListener('pointermove', e => {
+    if (lpTimer && Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > 10) cancelarLP();
+  });
+  texto.addEventListener('pointerup', () => {
+    if (lpTimer) { const i = lpId; cancelarLP(); if (i !== null) clic(i); }
+    lpId = null;
+  });
+  texto.addEventListener('pointercancel', cancelarLP);
+  texto.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ----- Panel de escritura -----
+  function actualizarPanel() {
+    filas.querySelectorAll('input').forEach(i => { borrador[i.dataset.id] = i.value; });
+    filas.innerHTML = '';
+
+    const elegidas = palabras.filter(p => p.sel);
+    if (!elegidas.length) {
+      document.body.classList.remove('editando');
+      borrador = {};
+      return;
+    }
+    document.body.classList.add('editando');
+
+    elegidas.forEach(p => {
+      const fila = document.createElement('div');
+      fila.className = 'fila';
+      const lab = document.createElement('label');
+      lab.textContent = '「' + p.orig + '」';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.dataset.id = p.id;
+      inp.autocomplete = 'off';
+      inp.value = (borrador[p.id] !== undefined) ? borrador[p.id] : (p.nuevo || '');
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') guardarCambios(); });
+      fila.appendChild(lab); fila.appendChild(inp);
+      filas.appendChild(fila);
+    });
+
+    // En PC enfoca el primer campo; en móvil no, para no abrir el teclado a cada toque
+    if (window.matchMedia('(pointer: fine)').matches) {
+      const primero = filas.querySelector('input');
+      if (primero) primero.focus();
+    }
+  }
+
+  function guardarCambios() {
+    filas.querySelectorAll('input').forEach(inp => {
+      const id = +inp.dataset.id, p = palabras[id];
+      const v = inp.value.trim();
+      if (v) { p.nuevo = v; p.verNuevo = true; }
+      else   { p.nuevo = null; p.verNuevo = false; }   // vacío = vuelve a la palabra original
+      p.sel = false;
+      pintar(id);
+    });
+    borrador = {};
+    document.activeElement && document.activeElement.blur();
+    actualizarPanel();
+    ajustarTexto(true);
+    vibrar(30);
+  }
+
+  function cancelarSeleccion() {
+    palabras.forEach(p => { if (p.sel) { p.sel = false; pintar(p.id); } });
+    borrador = {};
+    document.activeElement && document.activeElement.blur();
+    actualizarPanel();
+  }
+
+  // ----- Ajuste automático del tamaño de letra: el texto siempre cabe en el pergamino -----
+  let rafFit = null;
+  function ajustarTexto(puedeCrecer = true) {
+    if (!$('game').classList.contains('on')) return;
+    const actual = parseFloat(texto.style.fontSize) || 22;
+    const MIN = 11, MAX = 30;
+    let lo = MIN, hi = puedeCrecer ? MAX : Math.min(MAX, Math.round(actual));
+    let mejor = MIN;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      texto.style.fontSize = mid + 'px';
+      if (texto.offsetHeight <= papel.clientHeight) { mejor = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    texto.style.fontSize = mejor + 'px';
+    // Solo si ni con la letra mínima cabe (texto larguísimo) se permite desplazar dentro del pergamino
+    papel.style.overflowY = texto.offsetHeight > papel.clientHeight ? 'auto' : 'hidden';
+  }
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      cancelAnimationFrame(rafFit);
+      rafFit = requestAnimationFrame(() => ajustarTexto(true));
+    }).observe(papel);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => ajustarTexto(true));
+
+  // ===== DARUMA: DRAG & DROP UNIFICADO (PC + móvil) =====
   let contador = 0;
   const totalSemillas = 10;
-  const semillasDiv = document.getElementById('semillas');
-  const contadorSpan = document.getElementById('contador');
-  const daruma = document.getElementById('daruma');
-  const zonaDrop = document.getElementById('zonaDrop');
-  const mensaje = document.getElementById('mensaje');
-  const victoria = document.getElementById('victoria');
-  const btnReiniciar = document.getElementById('btnReiniciar');
+  const semillasDiv = $('semillas');
+  const contadorSpan = $('contador');
+  const daruma = $('daruma');
+  const zonaDrop = $('zonaDrop');
+  const mensaje = $('mensaje');
+  const strip = $('strip');
+  const btnReiniciar = $('btnReiniciar');
 
-  // Variables para arrastre táctil/mouse unificado
-  let currentDrag = null;      // semilla siendo arrastrada
-  let seedClone = null;        // clon visual que sigue al cursor/dedo
-  let dragStartPos = {x:0, y:0};
+  let currentDrag = null;
+  let seedClone = null;
+  let dragStartPos = { x: 0, y: 0 };
   let isDragging = false;
+
+  function sobreDrop(x, y) {
+    const r = zonaDrop.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }
+
+  function resetDaruma() {
+    contador = 0;
+    contadorSpan.textContent = 0;
+    strip.classList.remove('ganado');
+    daruma.classList.remove('feliz', 'comiendo');
+    mensaje.textContent = '¡Alimenta al daruma! 🌰';
+    inicializarDaruma();
+  }
 
   function inicializarDaruma() {
     semillasDiv.innerHTML = '';
@@ -503,31 +606,24 @@
       semilla.draggable = true;
       semilla.dataset.id = i;
 
-      // === HTML5 Drag & Drop (PC con mouse) ===
-      semilla.addEventListener('dragstart', (e) => {
+      // HTML5 Drag & Drop (ratón)
+      semilla.addEventListener('dragstart', e => {
         if (semilla.classList.contains('comida')) { e.preventDefault(); return; }
         e.dataTransfer.setData('text/plain', i);
         e.dataTransfer.effectAllowed = 'move';
         setTimeout(() => semilla.classList.add('dragging'), 0);
       });
-      semilla.addEventListener('dragend', () => {
-        semilla.classList.remove('dragging');
-      });
+      semilla.addEventListener('dragend', () => semilla.classList.remove('dragging'));
 
-      // === Pointer events unificados (PC touch + Android) ===
-      semilla.addEventListener('pointerdown', (e) => {
+      // Pointer events (táctil + ratón)
+      semilla.addEventListener('pointerdown', e => {
         if (semilla.classList.contains('comida')) return;
-        // Solo iniciar si es touch o botón izquierdo
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        
         e.preventDefault();
         semilla.setPointerCapture(e.pointerId);
-        
         currentDrag = semilla;
         isDragging = false;
         dragStartPos = { x: e.clientX, y: e.clientY };
-
-        // Crear clon visual
         seedClone = document.createElement('div');
         seedClone.className = 'seed-clone';
         seedClone.textContent = '🌰';
@@ -536,86 +632,54 @@
         document.body.appendChild(seedClone);
       });
 
-      semilla.addEventListener('pointermove', (e) => {
+      semilla.addEventListener('pointermove', e => {
         if (currentDrag !== semilla) return;
-        
-        const dx = e.clientX - dragStartPos.x;
-        const dy = e.clientY - dragStartPos.y;
+        const dx = e.clientX - dragStartPos.x, dy = e.clientY - dragStartPos.y;
         if (!isDragging && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
           isDragging = true;
           semilla.classList.add('dragging');
         }
-        
         if (isDragging && seedClone) {
           seedClone.style.left = e.clientX + 'px';
           seedClone.style.top = e.clientY + 'px';
-          
-          // Detectar hover sobre zona drop
-          const dropRect = zonaDrop.getBoundingClientRect();
-          const overDrop = (
-            e.clientX >= dropRect.left && e.clientX <= dropRect.right &&
-            e.clientY >= dropRect.top && e.clientY <= dropRect.bottom
-          );
-          zonaDrop.classList.toggle('activo', overDrop);
+          zonaDrop.classList.toggle('activo', sobreDrop(e.clientX, e.clientY));
         }
       });
 
-      semilla.addEventListener('pointerup', (e) => {
+      semilla.addEventListener('pointerup', e => {
         if (currentDrag !== semilla) return;
-        
         semilla.releasePointerCapture(e.pointerId);
-        
         if (isDragging) {
-          // Verificar si se soltó sobre la zona del daruma
-          const dropRect = zonaDrop.getBoundingClientRect();
-          const overDrop = (
-            e.clientX >= dropRect.left && e.clientX <= dropRect.right &&
-            e.clientY >= dropRect.top && e.clientY <= dropRect.bottom
-          );
-          
-          if (overDrop && !semilla.classList.contains('comida')) {
-            alimentar(semilla);
-          }
-        } else {
-          // Fue un tap simple, no arrastre → también alimentar
-          if (!semilla.classList.contains('comida')) {
-            alimentar(semilla);
-          }
+          if (sobreDrop(e.clientX, e.clientY) && !semilla.classList.contains('comida')) alimentar(semilla);
+        } else if (!semilla.classList.contains('comida')) {
+          alimentar(semilla);   // un toque simple también alimenta
         }
-        
-        // Limpiar
-        zonaDrop.classList.remove('activo');
-        semilla.classList.remove('dragging');
-        if (seedClone) {
-          seedClone.remove();
-          seedClone = null;
-        }
-        currentDrag = null;
-        isDragging = false;
+        limpiarArrastre(semilla);
       });
 
-      semilla.addEventListener('pointercancel', () => {
-        zonaDrop.classList.remove('activo');
-        semilla.classList.remove('dragging');
-        if (seedClone) { seedClone.remove(); seedClone = null; }
-        currentDrag = null;
-        isDragging = false;
-      });
+      semilla.addEventListener('pointercancel', () => limpiarArrastre(semilla));
 
       semillasDiv.appendChild(semilla);
     }
   }
 
-  // Drag & drop nativo (PC mouse) - zona drop
-  zonaDrop.addEventListener('dragover', (e) => {
+  function limpiarArrastre(semilla) {
+    zonaDrop.classList.remove('activo');
+    semilla.classList.remove('dragging');
+    if (seedClone) { seedClone.remove(); seedClone = null; }
+    currentDrag = null;
+    isDragging = false;
+  }
+
+  zonaDrop.addEventListener('dragover', e => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     zonaDrop.classList.add('activo');
   });
-  zonaDrop.addEventListener('dragleave', (e) => {
+  zonaDrop.addEventListener('dragleave', e => {
     if (!zonaDrop.contains(e.relatedTarget)) zonaDrop.classList.remove('activo');
   });
-  zonaDrop.addEventListener('drop', (e) => {
+  zonaDrop.addEventListener('drop', e => {
     e.preventDefault();
     zonaDrop.classList.remove('activo');
     const id = e.dataTransfer.getData('text/plain');
@@ -640,25 +704,16 @@
     if (contador < totalSemillas) {
       const msgs = ['¡Ñam! 🌰','¡Rico! 😋','¡Más! 🤤','¡Delicioso! ✨','¡Otra! 🌟','¡Crece! 💪','¡Casi! 🎯','¡Ya! 🌸','¡Última! 🔥'];
       mensaje.textContent = msgs[contador - 1] || '¡Sigue!';
-    }
-
-    if (contador === totalSemillas) {
-      mensaje.textContent = '';
-      victoria.style.display = 'block';
-      btnReiniciar.style.display = 'inline-block';
+    } else {
+      strip.classList.add('ganado');
       daruma.classList.add('feliz');
-      vibrar([50,50,80]);
+      vibrar([50, 50, 80]);
     }
   }
 
-  btnReiniciar.addEventListener('click', () => {
-    contador = 0; contadorSpan.textContent = 0;
-    victoria.style.display = 'none'; btnReiniciar.style.display = 'none';
-    daruma.classList.remove('feliz', 'comiendo');
-    mensaje.textContent = '¡Alimenta al daruma arrastrando las semillas!';
-    document.querySelectorAll('.semilla').forEach(s => s.classList.remove('comida', 'dragging'));
-    vibrar(20);
-  });
+  btnReiniciar.addEventListener('click', () => { resetDaruma(); vibrar(20); });
+
+  ajustarAltura();
 </script>
 </body>
 </html>
