@@ -20,7 +20,7 @@
     /* 1% de la altura real disponible (se actualiza por JS con visualViewport) */
     --u: calc(var(--app-h, 100dvh) / 100);
     /* tamaño del círculo del daruma: crece con la altura, pero nunca más de 30% del ancho */
-    --dz: min(clamp(76px, calc(var(--u) * 17), 124px), 30vw);
+    --dz: min(clamp(112px, calc(var(--u) * 25), 190px), 40vw);
   }
 
   * {
@@ -225,7 +225,7 @@
     transform: scale(1.06); box-shadow: 0 0 22px rgba(158,43,37,.3);
   }
   .daruma-img {
-    width: 82%; height: 82%; object-fit: contain;
+    width: 96%; height: 96%; object-fit: contain;
     filter: drop-shadow(0 5px 8px rgba(43,33,24,.25));
     animation: balanceo 2s ease-in-out infinite;
     user-select: none; pointer-events: none;
@@ -287,6 +287,12 @@
   @media (prefers-reduced-motion: reduce) {
     .w, button, .daruma-img, .semilla { transition: none; }
     .daruma-img, .daruma-img.comiendo, .daruma-img.feliz, .victoria p { animation: none; }
+  }
+
+  /* Móviles estrechos: semillas en 4 columnas para dejarle más sitio al daruma */
+  @media (max-width: 400px) {
+    .semillas { grid-template-columns: repeat(4, minmax(0, calc(var(--u) * 8))); }
+    .semilla { font-size: clamp(.95rem, 4.4vw, 1.3rem); }
   }
 
   /* Pantallas muy bajas (móvil en horizontal) */
